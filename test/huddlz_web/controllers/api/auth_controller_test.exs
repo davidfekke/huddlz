@@ -552,6 +552,60 @@ defmodule HuddlzWeb.Api.AuthControllerTest do
     end
   end
 
+  describe "POST /api/auth/notification_tokens" do
+    test "stores Apple and Android tokens for the signed-in user", %{conn: conn} do
+      user = generate(user())
+
+      response =
+        conn
+        |> authenticated_conn(user)
+        |> post("/api/auth/notification_tokens", %{
+          "apple_push_token" => "apple-token-123",
+          "android_push_token" => "android-token-456"
+        })
+        |> json_response(200)
+
+      assert %{"user" => %{"id" => id}} = response
+      assert id == user.id
+
+      updated = Huddlz.Accounts.get_user!(user.id, authorize?: false)
+      assert updated.apple_push_token == "apple-token-123"
+      assert updated.android_push_token == "android-token-456"
+    end
+
+    test "stores only one platform token when one is provided", %{conn: conn} do
+      user = generate(user())
+
+      conn
+      |> authenticated_conn(user)
+      |> post("/api/auth/notification_tokens", %{
+        "android_push_token" => "android-token-only"
+      })
+      |> json_response(200)
+
+      updated = Huddlz.Accounts.get_user!(user.id, authorize?: false)
+      assert updated.apple_push_token == nil
+      assert updated.android_push_token == "android-token-only"
+    end
+
+    test "returns 422 when no token fields are provided", %{conn: conn} do
+      user = generate(user())
+
+      response =
+        conn
+        |> authenticated_conn(user)
+        |> post("/api/auth/notification_tokens", %{})
+        |> json_response(422)
+
+      assert %{"errors" => [%{"field" => "apple_push_token"} | _]} = response
+    end
+
+    test "returns 401 when not authenticated", %{conn: conn} do
+      conn = post(conn, "/api/auth/notification_tokens", %{"apple_push_token" => "apple-token-123"})
+      assert json_response(conn, 401) == %{"error" => "Authentication required"}
+    end
+  end
+
   describe "POST /api/auth/password_reset" do
     test "returns 204 and emails a reset link for a known email", %{conn: conn} do
       generate(user_with_password(email: "reset-known@example.com"))

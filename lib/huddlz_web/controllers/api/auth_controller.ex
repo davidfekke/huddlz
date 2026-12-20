@@ -168,6 +168,30 @@ defmodule HuddlzWeb.Api.AuthController do
     end
   end
 
+  def update_notification_tokens(conn, params) do
+    with %User{} = user <- conn.assigns[:current_user] || :unauthorized,
+         {:ok, _user} <- Accounts.update_notification_tokens(user, token_params(params), actor: user) do
+      json(conn, %{user: serialize_self(user)})
+    else
+      :unauthorized ->
+        auth_required(conn)
+
+      {:error, error} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{errors: format_errors(error)})
+    end
+  end
+
+  defp token_params(params) do
+    %{
+      apple_push_token: Map.get(params, "apple_push_token"),
+      android_push_token: Map.get(params, "android_push_token")
+    }
+    |> Enum.reject(fn {_key, value} -> is_nil(value) end)
+    |> Map.new()
+  end
+
   # The ApiKey policies refuse key management to a request that authenticated
   # with an API key. Answer before the request is read, so the refusal is the
   # same whatever it sent.
