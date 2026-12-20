@@ -33,6 +33,10 @@ defmodule Huddlz.Accounts do
         action: :update_home_location,
         args: [:home_location, :home_latitude, :home_longitude, :home_time_zone]
 
+      define :update_notification_tokens,
+        action: :update_notification_tokens,
+        args: [:apple_push_token, :android_push_token]
+
       define :change_email, action: :change_email, args: [:email, :current_password]
       define :resend_confirmation, action: :resend_confirmation
     end

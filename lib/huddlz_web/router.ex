@@ -150,6 +150,7 @@ defmodule HuddlzWeb.Router do
     delete "/sign_out", AuthController, :sign_out
     delete "/account", AuthController, :delete_account
     post "/password_reset", AuthController, :password_reset
+    post "/notification_tokens", AuthController, :update_notification_tokens
     post "/api_keys", AuthController, :create_api_key
     get "/api_keys", AuthController, :list_api_keys
     delete "/api_keys/:id", AuthController, :delete_api_key

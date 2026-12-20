@@ -34,6 +34,7 @@ defmodule Huddlz.Accounts.User do
       update :change_email, :change_email
       update :resend_confirmation, :resend_confirmation
       update :update_notification_preferences, :update_notification_preferences
+      update :update_notification_tokens, :update_notification_tokens
       update :update_theme_preference, :update_theme_preference
     end
   end
@@ -505,6 +506,32 @@ defmodule Huddlz.Accounts.User do
                )
              end,
              only_when_valid?: true
+    end
+
+    update :update_notification_tokens do
+      description "Store Apple and Android push notification tokens for the signed-in user."
+      require_atomic? false
+      accept []
+
+      argument :apple_push_token, :string
+      argument :android_push_token, :string
+
+      change fn changeset, _ctx ->
+        apple_token = Ash.Changeset.get_argument(changeset, :apple_push_token)
+        android_token = Ash.Changeset.get_argument(changeset, :android_push_token)
+
+        if is_nil(apple_token) and is_nil(android_token) do
+          Ash.Changeset.add_error(
+            changeset,
+            field: :apple_push_token,
+            message: "or android_push_token is required"
+          )
+        else
+          changeset
+          |> put_notification_token(:apple_push_token, apple_token)
+          |> put_notification_token(:android_push_token, android_token)
+        end
+      end
     end
 
     update :change_email do
@@ -990,6 +1017,11 @@ defmodule Huddlz.Accounts.User do
       authorize_if expr(id == ^actor(:id))
     end
 
+    policy action(:update_notification_tokens) do
+      description "Users can update their own push notification tokens"
+      authorize_if expr(id == ^actor(:id))
+    end
+
     policy action(:update_theme_preference) do
       description "Users can update their own appearance preference"
       authorize_if expr(id == ^actor(:id))
@@ -1117,6 +1149,18 @@ defmodule Huddlz.Accounts.User do
       public? true
     end
 
+    attribute :apple_push_token, :string do
+      description "Apple push notification token for the signed-in person's device"
+      constraints max_length: 4096
+      sensitive? true
+    end
+
+    attribute :android_push_token, :string do
+      description "Google Android push notification token for the signed-in person's device"
+      constraints max_length: 4096
+      sensitive? true
+    end
+
     attribute :legal_terms_accepted_at, :utc_datetime_usec do
       description "UTC timestamp of the user's most recent affirmative legal acceptance"
       allow_nil? true
@@ -1212,4 +1256,7 @@ defmodule Huddlz.Accounts.User do
   @doc "True while the account is suspended. Nil-safe."
   def suspended?(%{suspended_at: %DateTime{}}), do: true
   def suspended?(_), do: false
+
+  defp put_notification_token(changeset, _field, nil), do: changeset
+  defp put_notification_token(changeset, field, token), do: Ash.Changeset.change_attribute(changeset, field, token)
 end
